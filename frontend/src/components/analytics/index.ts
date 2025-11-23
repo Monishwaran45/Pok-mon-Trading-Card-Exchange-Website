@@ -1,0 +1,1 @@
+export { RatingAnalytics } from './RatingAnalytics'

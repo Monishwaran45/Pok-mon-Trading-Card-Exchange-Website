@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply bg-gray-50 text-gray-900;
+  }
+
+  /* Accessibility: Focus indicators */
+  *:focus {
+    @apply outline-none;
+  }
+
+  /* Visible focus ring for keyboard navigation */
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-pokemon-blue ring-2 ring-pokemon-blue ring-offset-2;
+  }
+
+  /* Skip to main content link */
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:bg-pokemon-blue focus:text-white focus:px-4 focus:py-2 focus:rounded-lg;
+  }
+
+  /* Screen reader only class */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .focus\:not-sr-only:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: inherit;
+    margin: inherit;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-pokemon-red text-white px-4 py-2 rounded-lg font-semibold hover:bg-red-600 transition-colors focus:ring-2 focus:ring-pokemon-red focus:ring-offset-2;
+  }
+  
+  .btn-secondary {
+    @apply bg-pokemon-blue text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-600 transition-colors focus:ring-2 focus:ring-pokemon-blue focus:ring-offset-2;
+  }
+  
+  .card {
+    @apply bg-white rounded-lg shadow-md p-4 hover:shadow-lg transition-shadow;
+  }
+
+  /* Interactive elements should have visible focus */
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    @apply outline-2 outline-offset-2 outline-pokemon-blue;
+  }
+}

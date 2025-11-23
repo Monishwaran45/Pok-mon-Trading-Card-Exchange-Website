@@ -1,0 +1,324 @@
+// Prisma Schema for Pokémon Trading Card Exchange
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Model
+model User {
+  id                    String    @id @default(uuid())
+  email                 String    @unique
+  username              String    @unique
+  passwordHash          String
+  profilePicture        String?
+  bio                   String?
+  isVerified            Boolean   @default(false)
+  isAdmin               Boolean   @default(false)
+  verificationDocuments String[]
+  rating                Float     @default(0)
+  totalTrades           Int       @default(0)
+  suspendedUntil        DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  // Relations
+  listings              CardListing[]
+  offersGiven           TradeOffer[]       @relation("OffererOffers")
+  offersReceived        TradeOffer[]       @relation("ListingOwnerOffers")
+  transactionsAsBuyer   Transaction[]      @relation("BuyerTransactions")
+  transactionsAsSeller  Transaction[]      @relation("SellerTransactions")
+  reviewsGiven          Review[]           @relation("ReviewerReviews")
+  reviewsReceived       Review[]           @relation("ReviewedUserReviews")
+  messagesSent          Message[]          @relation("SenderMessages")
+  wishlistItems         WishlistItem[]
+  blockedUsers          BlockedUser[]      @relation("BlockerUsers")
+  blockedByUsers        BlockedUser[]      @relation("BlockedUsers")
+  reports               Report[]           @relation("ReporterReports")
+  reportedContent       Report[]           @relation("ReportedUserReports")
+
+  @@index([email])
+  @@index([username])
+  @@map("users")
+}
+
+// Card Reference Data Model
+model Card {
+  id          String   @id @default(uuid())
+  name        String
+  set         String
+  cardNumber  String
+  rarity      String
+  type        String[]
+  imageUrl    String
+  releaseYear Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  listings     CardListing[]
+  wishlistItems WishlistItem[]
+
+  @@unique([set, cardNumber])
+  @@index([name])
+  @@index([set])
+  @@index([rarity])
+  @@map("cards")
+}
+
+// Card Listing Model
+model CardListing {
+  id          String              @id @default(uuid())
+  userId      String
+  cardId      String
+  title       String
+  description String
+  condition   CardCondition
+  price       Float?
+  isTradeOnly Boolean             @default(false)
+  images      String[]
+  status      CardListingStatus   @default(ACTIVE)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  // Relations
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card         Card          @relation(fields: [cardId], references: [id])
+  tradeOffers  TradeOffer[]
+  transactions Transaction[]
+
+  @@index([userId])
+  @@index([cardId])
+  @@index([status])
+  @@index([createdAt])
+  @@map("card_listings")
+}
+
+// Trade Offer Model
+model TradeOffer {
+  id            String           @id @default(uuid())
+  listingId     String
+  offererId     String
+  offeredCards  String[]
+  offeredAmount Float?
+  message       String
+  status        TradeOfferStatus @default(PENDING)
+  createdAt     DateTime         @default(now())
+  expiresAt     DateTime
+  updatedAt     DateTime         @updatedAt
+
+  // Relations
+  listing      CardListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  offerer      User        @relation("OffererOffers", fields: [offererId], references: [id], onDelete: Cascade)
+  listingOwner User        @relation("ListingOwnerOffers", fields: [listingOwnerId], references: [id], onDelete: Cascade)
+
+  listingOwnerId String
+
+  @@index([listingId])
+  @@index([offererId])
+  @@index([status])
+  @@index([expiresAt])
+  @@map("trade_offers")
+}
+
+// Transaction Model
+model Transaction {
+  id            String            @id @default(uuid())
+  buyerId       String
+  sellerId      String
+  listingId     String
+  amount        Float
+  status        TransactionStatus @default(PENDING)
+  paymentMethod String
+  createdAt     DateTime          @default(now())
+  completedAt   DateTime?
+  updatedAt     DateTime          @updatedAt
+
+  // Relations
+  buyer    User        @relation("BuyerTransactions", fields: [buyerId], references: [id])
+  seller   User        @relation("SellerTransactions", fields: [sellerId], references: [id])
+  listing  CardListing @relation(fields: [listingId], references: [id])
+  reviews  Review[]
+  messages Message[]
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([listingId])
+  @@index([status])
+  @@map("transactions")
+}
+
+// Review Model
+model Review {
+  id             String   @id @default(uuid())
+  reviewerId     String
+  reviewedUserId String
+  transactionId  String
+  rating         Int
+  comment        String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  reviewer     User        @relation("ReviewerReviews", fields: [reviewerId], references: [id], onDelete: Cascade)
+  reviewedUser User        @relation("ReviewedUserReviews", fields: [reviewedUserId], references: [id], onDelete: Cascade)
+  transaction  Transaction @relation(fields: [transactionId], references: [id])
+
+  @@unique([reviewerId, transactionId])
+  @@index([reviewedUserId])
+  @@index([rating])
+  @@map("reviews")
+}
+
+// Message Model
+model Message {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  recipientId    String
+  transactionId  String?
+  content        String
+  isRead         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  // Relations
+  sender      User         @relation("SenderMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  transaction Transaction? @relation(fields: [transactionId], references: [id])
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([recipientId])
+  @@index([transactionId])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+// Wishlist Model
+model WishlistItem {
+  id        String   @id @default(uuid())
+  userId    String
+  cardId    String
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Card @relation(fields: [cardId], references: [id])
+
+  @@unique([userId, cardId])
+  @@index([userId])
+  @@index([cardId])
+  @@map("wishlist_items")
+}
+
+// Blocked User Model
+model BlockedUser {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  // Relations
+  blocker User @relation("BlockerUsers", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlockedUsers", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+  @@index([blockerId])
+  @@index([blockedId])
+  @@map("blocked_users")
+}
+
+// Report Model
+model Report {
+  id             String       @id @default(uuid())
+  reporterId     String
+  reportedUserId String?
+  contentType    String
+  contentId      String
+  reason         String
+  description    String
+  status         ReportStatus @default(PENDING)
+  createdAt      DateTime     @default(now())
+  resolvedAt     DateTime?
+  updatedAt      DateTime     @updatedAt
+
+  // Relations
+  reporter     User  @relation("ReporterReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser User? @relation("ReportedUserReports", fields: [reportedUserId], references: [id])
+
+  @@index([reporterId])
+  @@index([reportedUserId])
+  @@index([status])
+  @@map("reports")
+}
+
+// Notification Model
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  message   String
+  link      String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+// Enums
+enum CardCondition {
+  MINT
+  NEAR_MINT
+  EXCELLENT
+  GOOD
+  PLAYED
+  POOR
+}
+
+enum CardListingStatus {
+  ACTIVE
+  SOLD
+  TRADED
+  REMOVED
+}
+
+enum TradeOfferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  DISPUTED
+  REFUNDED
+}
+
+enum ReportStatus {
+  PENDING
+  REVIEWED
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationType {
+  TRADE_OFFER
+  TRADE_ACCEPTED
+  TRADE_DECLINED
+  MESSAGE
+  WISHLIST_MATCH
+  TRANSACTION_COMPLETE
+  REVIEW_RECEIVED
+  SYSTEM
+}

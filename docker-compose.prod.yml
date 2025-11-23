@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: pokemon-db-prod
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pokemon_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pokemon_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-pokemon_trading}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - pokemon-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: pokemon-redis-prod
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - pokemon-network
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    container_name: pokemon-backend
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pokemon_user}:${POSTGRES_PASSWORD:-pokemon_pass}@postgres:5432/${POSTGRES_DB:-pokemon_trading}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      NODE_ENV: production
+      PORT: 5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - pokemon-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: pokemon-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - pokemon-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  pokemon-network:
+    driver: bridge
